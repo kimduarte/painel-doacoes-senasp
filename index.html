@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- A página só carrega arquivos dela mesma e está proibida de enviar dados pela rede (connect-src 'none'). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Painel de Doações SENASP</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="topo-texto">
+    <h1>Doações SENASP <span>· painel de processos</span></h1>
+    <p id="origem" class="origem">Nenhuma planilha carregada.</p>
+  </div>
+  <div class="topo-acoes">
+    <label class="botao claro" title="Abrir um arquivo .xlsx baixado do SharePoint">
+      Escolher arquivo .xlsx
+      <input type="file" id="arquivo-topo" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+    </label>
+  </div>
+</header>
+
+<div id="faixa-status" class="faixa-status" role="status" aria-live="polite" hidden></div>
+
+<main>
+  <section id="tela-espera" class="espera">
+    <div class="espera-caixa">
+      <div id="espera-girando" class="girando" aria-hidden="true"></div>
+      <h2 id="espera-titulo">Abrindo o painel…</h2>
+      <p id="espera-texto"></p>
+      <div id="espera-acoes" class="espera-acoes" hidden>
+        <label class="botao">
+          Escolher o arquivo .xlsx
+          <input type="file" id="arquivo-espera" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        </label>
+        <button type="button" id="usar-ultima" class="botao secundario" hidden></button>
+      </div>
+      <p class="espera-nota">A planilha é lida aqui no seu navegador e não é enviada para nenhum lugar.</p>
+    </div>
+  </section>
+
+  <section id="tela-painel" hidden>
+    <div id="avisos" class="avisos"></div>
+
+    <section class="filtros" aria-label="Filtros">
+      <label>Ano de recebimento<select id="f-anoReceb"></select></label>
+      <label>Mês de recebimento<select id="f-mesReceb"></select></label>
+      <label>Fase<select id="f-fase"></select></label>
+      <label>UF<select id="f-uf"></select></label>
+      <label>Instituição<select id="f-instituicao"></select></label>
+      <label>Esfera<select id="f-esfera"></select></label>
+      <label>Categoria<select id="f-categoria"></select></label>
+      <label>Responsável<select id="f-responsavel"></select></label>
+      <label>Tipo de termo<select id="f-tipoTermo"></select></label>
+      <label class="busca">Busca livre<input type="search" id="f-busca" placeholder="processo, cidade, bem, emenda…"></label>
+    </section>
+    <div class="chips-linha">
+      <div id="chips" class="chips" aria-live="polite"></div>
+    </div>
+
+    <section id="cartoes" class="cartoes" aria-label="Resumo"></section>
+
+    <div class="medida" role="group" aria-label="Medir os gráficos por">
+      <span>Medir os gráficos por:</span>
+      <button type="button" data-medida="n" aria-pressed="true">Nº de processos</button>
+      <button type="button" data-medida="valor" aria-pressed="false">Valor (R$)</button>
+      <button type="button" data-medida="itens" aria-pressed="false">Quantidade de itens</button>
+      <span class="dica">Passe o mouse para ver o número; clique numa barra para filtrar o painel inteiro.</span>
+    </div>
+
+    <section class="grade">
+      <article class="bloco largo">
+        <header><h2>Evolução mensal</h2></header>
+        <div id="g-mensal" class="grafico" style="height:300px" role="img" aria-label="Processos recebidos e iniciados por mês"></div>
+        <p class="nota">A planilha não tem data de conclusão. Por isso, as barras da direita mostram os processos pelo <b>mês em que começaram a ser tratados</b> (coluna DATA), divididos pela fase em que estão hoje.</p>
+      </article>
+      <article class="bloco">
+        <header>
+          <h2>Tempos</h2>
+          <select id="medida-tempo" aria-label="Qual tempo mostrar nas faixas">
+            <option value="diasTratamento">Em tratamento há</option>
+            <option value="diasAguardando">Aguardando início há</option>
+            <option value="diasEspera">Espera até começar</option>
+            <option value="diasDesdeRecebimento">Desde o recebimento (abertos)</option>
+          </select>
+        </header>
+        <div id="tempos-resumo" class="tempos-resumo"></div>
+        <div id="g-faixas" class="grafico" style="height:210px" role="img" aria-label="Processos por faixa de tempo"></div>
+        <p class="nota">Dias úteis contados como na coluna DIAS ATIVO: segunda a sexta, incluindo o primeiro e o último dia, sem descontar feriados.</p>
+      </article>
+      <article class="bloco">
+        <header><h2>Tipo de equipamento</h2></header>
+        <div id="g-categoria" class="grafico" role="img" aria-label="Processos por tipo de equipamento"></div>
+        <p class="nota">Uma descrição com vários tipos de bem conta em cada tipo; por isso a soma pode passar do total.</p>
+      </article>
+      <article class="bloco">
+        <header><h2>Instituição que recebe</h2></header>
+        <div id="g-instituicao" class="grafico" role="img" aria-label="Processos por instituição"></div>
+        <p class="nota">“Várias instituições” = linhas como PM/PC. Ao filtrar uma instituição, entram também essas linhas combinadas que a incluem.</p>
+      </article>
+      <article class="bloco">
+        <header>
+          <h2>Programa / emenda</h2>
+          <label class="interruptor"><input type="checkbox" id="separar-emendas"> separar emendas por número</label>
+        </header>
+        <div id="g-programa" class="grafico" role="img" aria-label="Processos por programa ou emenda"></div>
+      </article>
+      <article class="bloco largo">
+        <header><h2>UF de destino</h2></header>
+        <div id="g-uf" class="grafico" role="img" aria-label="Processos por UF"></div>
+      </article>
+      <article class="bloco">
+        <header><h2>Parados há mais tempo</h2></header>
+        <div id="parados" class="lista-parados"></div>
+      </article>
+      <article class="bloco inteiro">
+        <header><h2>Responsáveis</h2></header>
+        <div class="responsaveis">
+          <div id="g-responsavel" class="grafico" role="img" aria-label="Processos em tratamento por responsável"></div>
+          <div id="t-responsavel" class="tabela-rolagem"></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="bloco tabela-bloco" aria-label="Processos">
+      <header>
+        <h2>Processos <span id="contagem-tabela" class="contagem"></span></h2>
+        <div class="acoes">
+          <button type="button" id="exportar" class="botao">Exportar o que está filtrado (CSV)</button>
+        </div>
+      </header>
+      <div class="tabela-rolagem">
+        <table id="tabela" class="tabela">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="mais"><button type="button" id="mostrar-mais" class="botao secundario" hidden>Mostrar mais</button></div>
+    </section>
+
+    <section class="bloco notas">
+      <h2>Como os números são calculados</h2>
+      <ul>
+        <li><b>Fases:</b> <i>Cancelado/substituído</i> quando o ANDAMENTO fala em cancelado, substituído, excluído, unificado ou devolvido; <i>Concluído</i> quando fala em publicado ou e-mail enviado; <i>Aguardando início</i> quando ainda não tem a DATA de início; <i>Em tratamento</i> nos demais casos.</li>
+        <li><b>Valor e itens</b> somam só os processos que não foram cancelados/substituídos (o termo substituto já aparece em outra linha).</li>
+        <li><b>Tempos:</b> espera até começar = DATA DE RECEBIMENTO até DATA; em tratamento = DATA até hoje; aguardando = DATA DE RECEBIMENTO até hoje. Sempre em dias úteis, no horário de Brasília.</li>
+        <li><b>Cada linha da planilha é um termo.</b> O mesmo processo SEI pode aparecer em mais de uma linha.</li>
+        <li>Grafias diferentes foram padronizadas (ex.: “BOMBEIROS MILITAR”, “POLIÍCIA MILITAR”). O texto original continua no detalhe de cada processo e no CSV.</li>
+      </ul>
+    </section>
+  </section>
+</main>
+
+<dialog id="detalhe" aria-labelledby="detalhe-titulo">
+  <div class="detalhe-topo">
+    <h2 id="detalhe-titulo">Processo</h2>
+    <button type="button" id="detalhe-fechar" class="fechar" aria-label="Fechar">✕</button>
+  </div>
+  <div id="detalhe-corpo"></div>
+</dialog>
+<div id="aviso-rapido" class="aviso-rapido" role="status" aria-live="polite" hidden></div>
+
+<script src="vendor/echarts-5.6.0.min.js"></script>
+<script src="regras.js"></script>
+<script src="dados.js"></script>
+<script src="leitor-xlsx.js"></script>
+<script src="painel.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Nunca versionar planilhas ou exportações (podem ter dados reais)
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.json
+!package.json
+saida/
+node_modules/
+*.pem

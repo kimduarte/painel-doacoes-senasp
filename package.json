@@ -1,0 +1,12 @@
+{
+  "name": "painel-doacoes-senasp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Painel estático de gestão dos processos de doação da SENASP, lido de uma planilha do SharePoint por um favorito do navegador.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node --test testes/*.test.js",
+    "teste-completo": "bash testes/rodar-tudo.sh",
+    "favorito": "node favorito/gerar-favorito.js"
+  }
+}
